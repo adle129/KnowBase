@@ -1,0 +1,21 @@
+feat(infra): 项目脚手架和基础设施
+
+完成模块1全部12个子任务：
+- 创建完整项目目录结构
+- 编写 pyproject.toml 及依赖配置
+- config.py — pydantic-settings 全局配置（50+配置项）
+- main.py — FastAPI 入口 + lifespan 生命周期管理
+- exceptions.py — 7种异常类 + 全局异常处理器
+- middleware/cors.py — CORS 跨域配置
+- middleware/rate_limit.py — 滑动窗口速率限制
+- utils/logging.py — structlog 结构化日志
+- tasks/celery_app.py — Celery 异步任务实例
+- api/v1/health.py — /health Liveness 端点
+- api/v1/router.py — v1 路由聚合器
+- docker/backend/Dockerfile — 多阶段构建
+- docker/backend/entrypoint.sh — 容器启动脚本
+- .env + .env.example + .gitignore
+- scripts/run_tests.sh — 一键测试脚本
+- 20个单元测试和API测试，全部通过
+
+Co-Authored-By: Claude <noreply@anthropic.com>

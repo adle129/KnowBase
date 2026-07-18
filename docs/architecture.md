@@ -222,7 +222,8 @@ KnowBase/
 │   └── logs/                         # 应用日志
 │
 └── docs/
-    ├── architecture.md               # 本文档
+    ├── architecture.md               # 架构设计文档
+    ├── development-plan.md           # 模块开发顺序与任务列表
     ├── api/                          # API 文档（自动生成补充）
     ├── deployment.md                 # 部署文档
     └── development.md                # 开发指南
