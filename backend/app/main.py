@@ -12,6 +12,7 @@ from app.config import settings
 from app.api.v1.router import api_router
 from app.exceptions import register_exception_handlers
 from app.middleware.audit import AuditContextMiddleware
+from app.middleware.auth import JWTAuthMiddleware
 from app.middleware.cors import setup_cors
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.utils.logging import configure_logging
@@ -66,6 +67,9 @@ def create_app() -> FastAPI:
 
     # 注册审计上下文中间件（最先执行，为后续中间件提供 request.state）
     app.add_middleware(AuditContextMiddleware)
+
+    # 注册 JWT 认证中间件（解析 Token，注入 current_user）
+    app.add_middleware(JWTAuthMiddleware)
 
     # 注册速率限制中间件
     app.add_middleware(RateLimitMiddleware)

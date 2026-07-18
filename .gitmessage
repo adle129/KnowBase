@@ -1,47 +1,50 @@
-feat(models): 数据库模型层 — 12个ORM模型+Alembic+审计中间件+依赖注入
+feat(auth): 用户认证模块 — JWT + bcrypt + 用户CRUD + RBAC
 
-完成开发计划模块2全部13个子任务：
+完成开发计划模块3全部8个子任务：
 
-【数据模型 — 12个ORM模型】
-- base.py: DeclarativeBase + UUIDPrimaryKeyMixin + TimestampMixin(自动UTC时间戳)
-          + SoftDeleteMixin(软删除标记，含is_deleted属性)
-- user.py: User(角色:super_admin|kb_admin|user)、UserGroup、UserGroupMember
-          用户组关联 — user_id+group_id联合唯一约束
-- knowledge_base.py: KnowledgeBase(public/private可见性、chunk_config JSONB、
-                     存储上限、文档计数) + KbQueryPermission(查询权限)
-                     + KbManagePermission(管理权限) — 两种权限独立授予
-- document.py: Document(状态机:pending→processing→ready|failed, SHA-256去重,
-               语言字段, 软删除) + DocumentChunk(关联Milvus向量ID, extra_metadata JSONB)
-               + RecycleBin(30天自动过期)
-- conversation.py: Conversation(kb_ids UUID数组、model_id可选) + Message
-                   (role:user|assistant|system, sources来源引用JSONB, feedback反馈)
-- model_config.py: ModelConfig(4类别:llm|embedding|reranker|multimodal, 3种Provider,
-                   API Key加密存储, supported_langs, 健康状态, 连续失败计数)
-                   + ModelUsageStats(每日使用统计, model_id+date唯一)
-- audit_log.py: AuditLog(操作类型, 操作人, IP, 目标对象, JSONB详情)
-- capacity_alert.py: CapacityAlert(告警类型/级别/当前值/阈值/确认状态)
+【加密工具】
+- crypto.py: Fernet对称加密, 支持PBKDF2密钥派生兜底
+  用于模型API Key的加密存储
 
-【数据库基础设施】
-- database.py: AsyncEngine + async_session_factory + get_db依赖注入生成器
-              (自动commit/rollback/close, 连接池可配置)
-- Alembic: alembic.ini + env.py(从.env动态加载DB URL) + script.py.mako
-- env.py自动导入全部模型后执行迁移
+【认证服务】
+- auth_service.py:
+  - bcrypt密码哈希/验证 (含salt)
+  - TokenService: JWT签发(Access 30min + Refresh 7天)
+    解码/验证, HS256算法, 含type字段区分token类型
+  - authenticate_user: 用户名+密码验证, 禁用用户检查
+- 中间件 auth/middleware.py: JWTAuthMiddleware
+  - 解析Authorization: Bearer <token>
+  - 注入request.state.current_user
+  - 公开路径白名单(/health, /auth/*, /docs等)
+- dependencies.py重构:
+  - get_current_user: 从request.state读取, 未认证抛401
+  - get_current_admin: RBAC校验(super_admin|kb_admin)
 
-【中间件与依赖注入】
-- middleware/audit.py: AuditContextMiddleware — 为每个请求注入 request_id / client_ip /
-                      operator_id / start_time 到 request.state + X-Request-Id 响应头
-- dependencies.py: get_db_session / get_current_user / get_current_admin
-                   (认证逻辑在模块3中完整实现, 当前返回dev用户)
+【用户管理服务】
+- user_service.py:
+  - create_user: 用户名唯一性检查
+  - list_users: 分页+关键词搜索+角色筛选
+  - get_user/update_user/delete_user
+  - reset_password: bcrypt重新哈希
 
-【main.py 更新】
-- 新增 AuditContextMiddleware 注册（CORS之前执行）
-- lifespan启动时初始化DB引擎, 关闭时dispose
-- configure_logging()在create_app()中调用
+【API端点 — 6个auth + 6个user】
+- POST /auth/login: 登录返回双Token (4001=凭证错误)
+- POST /auth/refresh: 刷新Token (4001=无效)
+- POST /auth/logout: 登出
+- GET  /auth/me: 当前用户信息
+- GET/POST /users: 用户列表(分页/搜索/筛选) + 创建
+- GET/PUT/DELETE /users/{id}: 详情/更新/删除
+- PUT /users/{id}/password: 重置密码
+- 所有user端点需管理员权限
 
-【测试】新增42个测试, 共62个全部通过
-- test_models_base.py: UUID/Timestamp/SoftDelete混入类（8个）
-- test_models.py: 全部12个模型(表名/字段/默认值/唯一约束/Base.metadata注册)（30个）
-- test_middleware.py: 中间件API测试（1个）
-- test_models.py: 验证全部15张表已注册到Base.metadata
+【Pydantic Schema】
+- common.py: APIResponse统一响应格式 + PaginatedData分页
+- auth.py: LoginRequest, TokenResponse, RefreshRequest, UserInfo
+- user.py: UserCreateRequest, UserUpdateRequest, PasswordResetRequest, UserResponse
+
+【测试 — 新增26个, 共88个全部通过】
+- test_crypto.py: 加密/解密/中文/长串/无效密文 (6个)
+- test_auth_service.py: bcrypt(4) + JWT(5) + 认证逻辑(4) (13个)
+- test_auth.py: 登录/错误凭证/未认证/有效Token/刷新/登出 (7个)
 
 Co-Authored-By: Claude <noreply@anthropic.com>
