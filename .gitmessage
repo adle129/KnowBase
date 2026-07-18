@@ -1,21 +1,47 @@
-feat(infra): 项目脚手架和基础设施
+feat(models): 数据库模型层 — 12个ORM模型+Alembic+审计中间件+依赖注入
 
-完成模块1全部12个子任务：
-- 创建完整项目目录结构
-- 编写 pyproject.toml 及依赖配置
-- config.py — pydantic-settings 全局配置（50+配置项）
-- main.py — FastAPI 入口 + lifespan 生命周期管理
-- exceptions.py — 7种异常类 + 全局异常处理器
-- middleware/cors.py — CORS 跨域配置
-- middleware/rate_limit.py — 滑动窗口速率限制
-- utils/logging.py — structlog 结构化日志
-- tasks/celery_app.py — Celery 异步任务实例
-- api/v1/health.py — /health Liveness 端点
-- api/v1/router.py — v1 路由聚合器
-- docker/backend/Dockerfile — 多阶段构建
-- docker/backend/entrypoint.sh — 容器启动脚本
-- .env + .env.example + .gitignore
-- scripts/run_tests.sh — 一键测试脚本
-- 20个单元测试和API测试，全部通过
+完成开发计划模块2全部13个子任务：
+
+【数据模型 — 12个ORM模型】
+- base.py: DeclarativeBase + UUIDPrimaryKeyMixin + TimestampMixin(自动UTC时间戳)
+          + SoftDeleteMixin(软删除标记，含is_deleted属性)
+- user.py: User(角色:super_admin|kb_admin|user)、UserGroup、UserGroupMember
+          用户组关联 — user_id+group_id联合唯一约束
+- knowledge_base.py: KnowledgeBase(public/private可见性、chunk_config JSONB、
+                     存储上限、文档计数) + KbQueryPermission(查询权限)
+                     + KbManagePermission(管理权限) — 两种权限独立授予
+- document.py: Document(状态机:pending→processing→ready|failed, SHA-256去重,
+               语言字段, 软删除) + DocumentChunk(关联Milvus向量ID, extra_metadata JSONB)
+               + RecycleBin(30天自动过期)
+- conversation.py: Conversation(kb_ids UUID数组、model_id可选) + Message
+                   (role:user|assistant|system, sources来源引用JSONB, feedback反馈)
+- model_config.py: ModelConfig(4类别:llm|embedding|reranker|multimodal, 3种Provider,
+                   API Key加密存储, supported_langs, 健康状态, 连续失败计数)
+                   + ModelUsageStats(每日使用统计, model_id+date唯一)
+- audit_log.py: AuditLog(操作类型, 操作人, IP, 目标对象, JSONB详情)
+- capacity_alert.py: CapacityAlert(告警类型/级别/当前值/阈值/确认状态)
+
+【数据库基础设施】
+- database.py: AsyncEngine + async_session_factory + get_db依赖注入生成器
+              (自动commit/rollback/close, 连接池可配置)
+- Alembic: alembic.ini + env.py(从.env动态加载DB URL) + script.py.mako
+- env.py自动导入全部模型后执行迁移
+
+【中间件与依赖注入】
+- middleware/audit.py: AuditContextMiddleware — 为每个请求注入 request_id / client_ip /
+                      operator_id / start_time 到 request.state + X-Request-Id 响应头
+- dependencies.py: get_db_session / get_current_user / get_current_admin
+                   (认证逻辑在模块3中完整实现, 当前返回dev用户)
+
+【main.py 更新】
+- 新增 AuditContextMiddleware 注册（CORS之前执行）
+- lifespan启动时初始化DB引擎, 关闭时dispose
+- configure_logging()在create_app()中调用
+
+【测试】新增42个测试, 共62个全部通过
+- test_models_base.py: UUID/Timestamp/SoftDelete混入类（8个）
+- test_models.py: 全部12个模型(表名/字段/默认值/唯一约束/Base.metadata注册)（30个）
+- test_middleware.py: 中间件API测试（1个）
+- test_models.py: 验证全部15张表已注册到Base.metadata
 
 Co-Authored-By: Claude <noreply@anthropic.com>
