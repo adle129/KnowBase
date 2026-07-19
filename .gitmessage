@@ -1,37 +1,57 @@
-feat(kb): 知识库管理模块 — KB CRUD + 权限体系 + 用户组管理
+feat(docs): 文档处理模块 — 多格式解析+状态机+回收站+完整测试覆盖
 
-完成开发计划模块5：
+完成开发计划模块6全部子任务：
 
-【知识库服务】
-- kb_service.py: KB CRUD + 查询/管理权限独立授予/撤销
-  + 权限并集计算(get_accessible_kb_ids: 公开KB ∪ 个人权限 ∪ 组权限)
-  + can_manage_kb(super_admin直接通过, 否则查管理权限)
+【文件解析器 — 8种格式】
+- utils/file_parser.py: PyMuPDF(pdf) / python-docx(docx) / openpyxl(xlsx)
+  / python-pptx(pptx) / txt / 图片(png/jpg/jpeg, 预留OCR)
+  缺少对应库时给出明确提示信息
 
-【用户组服务】
-- group_service.py: 组CRUD + add_member/remove_member/list_members
-  + 组名唯一性检查
+【文件服务】
+- services/file_service.py:
+  - process_file_content: SHA-256 hash + MinIO上传 + 临时文件解析编排
+  - validate_file: 类型校验(8种) + 大小校验(文本50MB/图片20MB) + 空文件拒绝
+    + 边界值(恰好50MB通过, 51MB拒绝)
 
-【API端点 — 11 KB + 7 Group = 18个】
-KB:
-  GET/POST  /knowledge-bases: 列表+创建
-  GET/PUT/DELETE /knowledge-bases/{id}: 详情/更新/删除
-  GET /knowledge-bases/{id}/permissions: 查看权限
-  POST /knowledge-bases/{id}/permissions/query: 授予查询权限
-  POST /knowledge-bases/{id}/permissions/manage: 授予管理权限
-  DELETE /knowledge-bases/{id}/permissions/query/{perm_id}: 撤销查询权限
-  DELETE /knowledge-bases/{id}/permissions/manage/{perm_id}: 撤销管理权限
-  GET /knowledge-bases/selectable/list: 当前用户可选择的知识库
+【文档服务 — 完整生命周期】
+- services/document_service.py:
+  DocumentService:
+  - upload: 类型/大小校验 → KB存储限额 → 平台总存储限额 → 文件处理 → 入库
+  - list_docs: 分页+状态筛选+自动过滤软删除
+  - get_doc/delelete_doc/reprocess
+  - delete: 软删除+自动移入回收站+更新KB统计
+  - reprocess: ready/failed→pending(重置retry_count和fail_reason),
+    processing/pending→拒绝
+  RecycleBinService:
+  - list_items/restore(恢复文档+KB统计更新)/permanent_delete(清理MinIO)
 
-Group:
-  GET/POST /groups: 列表+创建
-  PUT/DELETE /groups/{id}: 更新/删除
-  POST /groups/{id}/members: 添加成员
-  DELETE /groups/{id}/members/{uid}: 移除成员
-  GET /groups/{id}/members: 成员列表
+【MinIO存储 — 懒加载】
+- connectors/storage.py: StorageClient(首次调用时连接MinIO)
+  upload/download/delete, 避免测试环境无MinIO时import失败
 
-【测试 — 新增13个，共119个全部通过】
-- test_kb_service.py: KB CRUD+权限(7)
-- test_kb_api.py: KB API(6)
-- conftest.py: 修复spec=AsyncSession导致的mock链问题
+【API端点 — 10个】
+  GET    /knowledge-bases/{kb_id}/documents: 列表(分页+状态筛选)
+  POST   /knowledge-bases/{kb_id}/documents/upload: 上传(admin)
+  GET    /documents/{id}: 详情(所有人)
+  DELETE /documents/{id}: 软删除→回收站(admin)
+  POST   /documents/{id}/reprocess: 重新处理(admin)
+  GET    /recycle-bin: 回收站列表(admin)
+  POST   /recycle-bin/{id}/restore: 恢复(admin)
+  DELETE /recycle-bin/{id}: 永久删除(admin)
+
+【测试 — 新增50个, 共201个全部通过】
+API层(32个):
+  - 权限校验(9): 未认证401/普通用户403(7个admin端点)/普通用户放行(list/get)
+  - 上传(4): 成功+字段完整/空文件/不支持类型/同名重复上传
+  - 列表(7): 空列表/分页参数/pending|ready|processing|failed状态筛选/字段完整
+  - 详情(4): processing|failed(fail_reason+retry_count)/不存在404
+  - 删除(3): 成功message/二次删除404/不存在404
+  - 重新处理(4): 成功/processing拒绝+错误消息/failed重置/不存在404
+  - 回收站(6): 分页/恢复message/永久删除message/不存在404×2
+  - 下载(1): 不存在404
+Unit层(18个):
+  - 文件校验(12): 8种格式逐个验证+不支持类型(exe/zip/无后缀)+空文件+大小边界
+  - TXT解析(4): ASCII/中文/空文件/unknown fallback
+  - docx/pdf(2): 有/无库行为验证
 
 Co-Authored-By: Claude <noreply@anthropic.com>
