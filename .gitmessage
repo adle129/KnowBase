@@ -1,39 +1,37 @@
-feat(models): 模型管理模块 — 4类Adapter+CRUD+健康检查+自动切换
+feat(kb): 知识库管理模块 — KB CRUD + 权限体系 + 用户组管理
 
-完成开发计划模块4全部子任务：
+完成开发计划模块5：
 
-【统一Adapter层 — 屏蔽Provider差异】
-- llm_adapter.py: chat_completion / stream_chat_completion(SSE) / test_connection
-- embedding_adapter.py: embed / test_connection
-- reranker_adapter.py: rerank / test_connection
-- 支持 OpenAI/Ollama/vLLM 三种Provider，API Key加密传输
+【知识库服务】
+- kb_service.py: KB CRUD + 查询/管理权限独立授予/撤销
+  + 权限并集计算(get_accessible_kb_ids: 公开KB ∪ 个人权限 ∪ 组权限)
+  + can_manage_kb(super_admin直接通过, 否则查管理权限)
 
-【模型服务】
-- model_service.py:
-  - CRUD: create/list/get/update/delete
-  - 默认模型: set_default(同类互斥)/get_default_model(排除unhealthy)
-  - 健康检查: update_health(healthy重置fail_count/unhealthy累计+标记)
-  - 自动切换: auto_switch_default(当前默认故障→同类别找fallback)
-  - 统计: record_usage(滑动平均延迟) + get_usage_stats
+【用户组服务】
+- group_service.py: 组CRUD + add_member/remove_member/list_members
+  + 组名唯一性检查
 
-【API端点 — 8个】
-- GET    /models: 列表(按category/enabled筛选,分页)
-- POST   /models: 创建(自动取消同类别旧默认)
-- GET    /models/{id}: 详情
-- PUT    /models/{id}: 更新
-- DELETE /models/{id}: 删除
-- POST   /models/{id}/test-connection: 连通性测试(按类别路由到对应adapter)
-- POST   /models/{id}/set-default: 设为默认
-- GET    /models/{id}/stats: 使用统计
+【API端点 — 11 KB + 7 Group = 18个】
+KB:
+  GET/POST  /knowledge-bases: 列表+创建
+  GET/PUT/DELETE /knowledge-bases/{id}: 详情/更新/删除
+  GET /knowledge-bases/{id}/permissions: 查看权限
+  POST /knowledge-bases/{id}/permissions/query: 授予查询权限
+  POST /knowledge-bases/{id}/permissions/manage: 授予管理权限
+  DELETE /knowledge-bases/{id}/permissions/query/{perm_id}: 撤销查询权限
+  DELETE /knowledge-bases/{id}/permissions/manage/{perm_id}: 撤销管理权限
+  GET /knowledge-bases/selectable/list: 当前用户可选择的知识库
 
-【定时健康检查】
-- tasks/health_check_tasks.py: Celery Beat每10分钟周期
-  - 遍历所有enabled模型,按category选择检测器
-  - 连续失败>=3次→mark unhealthy + 取消默认标记
-  - 自动在同类别找healthy fallback设为新默认
+Group:
+  GET/POST /groups: 列表+创建
+  PUT/DELETE /groups/{id}: 更新/删除
+  POST /groups/{id}/members: 添加成员
+  DELETE /groups/{id}/members/{uid}: 移除成员
+  GET /groups/{id}/members: 成员列表
 
-【测试 — 新增18个, 共106个全部通过】
-- test_model_service.py: CRUD(4)+默认模型(2)+健康检查(4) = 10个
-- test_model_api.py: 未认证/列表/创建/详情/删除/测试连接/默认/统计 = 9个
+【测试 — 新增13个，共119个全部通过】
+- test_kb_service.py: KB CRUD+权限(7)
+- test_kb_api.py: KB API(6)
+- conftest.py: 修复spec=AsyncSession导致的mock链问题
 
 Co-Authored-By: Claude <noreply@anthropic.com>
