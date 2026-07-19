@@ -24,13 +24,41 @@ echo "========================================="
 # 进入 backend 目录
 cd backend
 
-# 安装开发依赖（如果未安装）
+# 检查依赖是否已安装
 echo ""
 echo "[1/3] Checking dependencies..."
-pip install -e ".[dev]" > /dev/null 2>&1 || {
-    echo "  Dependency installation failed. Trying with --user..."
-    pip install --user -e ".[dev]" > /dev/null 2>&1
+MISSING=""
+
+check_dep() {
+    python -c "import $1" 2>/dev/null || MISSING="$MISSING $1"
 }
+
+check_dep fastapi
+check_dep sqlalchemy
+check_dep pytest
+check_dep httpx
+check_dep jose  # python-jose
+check_dep passlib
+check_dep celery
+check_dep structlog
+check_dep pydantic_settings
+
+if [ -n "$MISSING" ]; then
+    echo "  Missing packages:$MISSING"
+    echo ""
+    echo "  Dependencies must be installed before running tests."
+    echo "  Run one of the following commands:"
+    echo ""
+    echo "    # If you have network access:"
+    echo "    cd backend && pip install -e \".[dev]\""
+    echo ""
+    echo "    # If behind a proxy (configure your proxy first):"
+    echo "    cd backend && pip install --proxy=http://proxy:port -e \".[dev]\""
+    echo ""
+    echo "    # If no network, install from local cache/wheelhouse:"
+    echo "    cd backend && pip install --no-index --find-links=./wheelhouse -e \".[dev]\""
+    exit 1
+fi
 echo "  Dependencies OK"
 
 # 清除缓存

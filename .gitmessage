@@ -1,50 +1,39 @@
-feat(auth): 用户认证模块 — JWT + bcrypt + 用户CRUD + RBAC
+feat(models): 模型管理模块 — 4类Adapter+CRUD+健康检查+自动切换
 
-完成开发计划模块3全部8个子任务：
+完成开发计划模块4全部子任务：
 
-【加密工具】
-- crypto.py: Fernet对称加密, 支持PBKDF2密钥派生兜底
-  用于模型API Key的加密存储
+【统一Adapter层 — 屏蔽Provider差异】
+- llm_adapter.py: chat_completion / stream_chat_completion(SSE) / test_connection
+- embedding_adapter.py: embed / test_connection
+- reranker_adapter.py: rerank / test_connection
+- 支持 OpenAI/Ollama/vLLM 三种Provider，API Key加密传输
 
-【认证服务】
-- auth_service.py:
-  - bcrypt密码哈希/验证 (含salt)
-  - TokenService: JWT签发(Access 30min + Refresh 7天)
-    解码/验证, HS256算法, 含type字段区分token类型
-  - authenticate_user: 用户名+密码验证, 禁用用户检查
-- 中间件 auth/middleware.py: JWTAuthMiddleware
-  - 解析Authorization: Bearer <token>
-  - 注入request.state.current_user
-  - 公开路径白名单(/health, /auth/*, /docs等)
-- dependencies.py重构:
-  - get_current_user: 从request.state读取, 未认证抛401
-  - get_current_admin: RBAC校验(super_admin|kb_admin)
+【模型服务】
+- model_service.py:
+  - CRUD: create/list/get/update/delete
+  - 默认模型: set_default(同类互斥)/get_default_model(排除unhealthy)
+  - 健康检查: update_health(healthy重置fail_count/unhealthy累计+标记)
+  - 自动切换: auto_switch_default(当前默认故障→同类别找fallback)
+  - 统计: record_usage(滑动平均延迟) + get_usage_stats
 
-【用户管理服务】
-- user_service.py:
-  - create_user: 用户名唯一性检查
-  - list_users: 分页+关键词搜索+角色筛选
-  - get_user/update_user/delete_user
-  - reset_password: bcrypt重新哈希
+【API端点 — 8个】
+- GET    /models: 列表(按category/enabled筛选,分页)
+- POST   /models: 创建(自动取消同类别旧默认)
+- GET    /models/{id}: 详情
+- PUT    /models/{id}: 更新
+- DELETE /models/{id}: 删除
+- POST   /models/{id}/test-connection: 连通性测试(按类别路由到对应adapter)
+- POST   /models/{id}/set-default: 设为默认
+- GET    /models/{id}/stats: 使用统计
 
-【API端点 — 6个auth + 6个user】
-- POST /auth/login: 登录返回双Token (4001=凭证错误)
-- POST /auth/refresh: 刷新Token (4001=无效)
-- POST /auth/logout: 登出
-- GET  /auth/me: 当前用户信息
-- GET/POST /users: 用户列表(分页/搜索/筛选) + 创建
-- GET/PUT/DELETE /users/{id}: 详情/更新/删除
-- PUT /users/{id}/password: 重置密码
-- 所有user端点需管理员权限
+【定时健康检查】
+- tasks/health_check_tasks.py: Celery Beat每10分钟周期
+  - 遍历所有enabled模型,按category选择检测器
+  - 连续失败>=3次→mark unhealthy + 取消默认标记
+  - 自动在同类别找healthy fallback设为新默认
 
-【Pydantic Schema】
-- common.py: APIResponse统一响应格式 + PaginatedData分页
-- auth.py: LoginRequest, TokenResponse, RefreshRequest, UserInfo
-- user.py: UserCreateRequest, UserUpdateRequest, PasswordResetRequest, UserResponse
-
-【测试 — 新增26个, 共88个全部通过】
-- test_crypto.py: 加密/解密/中文/长串/无效密文 (6个)
-- test_auth_service.py: bcrypt(4) + JWT(5) + 认证逻辑(4) (13个)
-- test_auth.py: 登录/错误凭证/未认证/有效Token/刷新/登出 (7个)
+【测试 — 新增18个, 共106个全部通过】
+- test_model_service.py: CRUD(4)+默认模型(2)+健康检查(4) = 10个
+- test_model_api.py: 未认证/列表/创建/详情/删除/测试连接/默认/统计 = 9个
 
 Co-Authored-By: Claude <noreply@anthropic.com>
