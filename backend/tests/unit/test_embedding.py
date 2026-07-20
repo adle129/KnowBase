@@ -16,10 +16,12 @@ class TestEmbedTexts:
     """基础文本向量化"""
 
     async def test_empty_list(self, svc):
+        """空列表 → 返回空向量列表"""
         result = await svc.embed_texts([])
         assert result == []
 
     async def test_single_text(self, svc):
+        """单文本: 返回1个1024维向量"""
         with patch.object(svc, "_embed_local") as mock_local:
             mock_local.return_value = [[0.1] * 1024]
             result = await svc.embed_texts(["hello world"])

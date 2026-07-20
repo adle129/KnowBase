@@ -19,15 +19,19 @@ def svc():
 # ================================================================
 
 class TestRRF:
+    """RRF融合算法 — 向量+BM25合并排序"""
     def test_fusion_empty(self, svc):
+        """空输入 → 返回空列表"""
         assert svc._rrf_fusion([], [], 0.7, 0.3) == []
 
     def test_fusion_vector_only(self, svc):
+        """仅向量结果: 所有条目保留"""
         vec = [{"id": "c1", "chunk_text": "t1", "score": 0.9, "kb_id": "k", "doc_id": "d"}]
         result = svc._rrf_fusion(vec, [], 0.7, 0.3)
         assert len(result) == 1
 
     def test_fusion_dedup(self, svc):
+        """向量+BM25有重叠ID → 去重合并为1条"""
         vec = [{"id": "c1", "chunk_text": "t", "score": 0.9, "kb_id": "k", "doc_id": "d"}]
         bm25 = [{"id": "c1", "chunk_text": "t", "score": 0.6, "kb_id": "k", "doc_id": "d"}]
         result = svc._rrf_fusion(vec, bm25, 0.7, 0.3)
@@ -54,6 +58,7 @@ class TestRRF:
 
 class TestSearch:
 
+    """混合检索 — 各路径覆盖"""
     async def test_vector_only_with_empty_bm25(self, svc):
         """BM25 返回空时仅用向量结果"""
         svc.vector_store.search.return_value = [
@@ -92,23 +97,29 @@ class TestSearch:
 # ================================================================
 
 class TestCacheKey:
+    """缓存Key生成 — 确定性+区分性"""
     def test_deterministic(self, svc):
+        """相同查询+KB列表(乱序) → 相同cache key"""
         k1 = svc._cache_key("hello", ["kb1", "kb2"], 5)
         k2 = svc._cache_key("hello", ["kb2", "kb1"], 5)
         assert k1 == k2
 
     def test_different_query(self, svc):
+        """不同查询 → 不同cache key"""
         assert svc._cache_key("a", ["k"], 5) != svc._cache_key("b", ["k"], 5)
 
     def test_different_kb(self, svc):
+        """不同KB列表 → 不同cache key"""
         assert svc._cache_key("q", ["ka"], 5) != svc._cache_key("q", ["kb"], 5)
 
     def test_different_top_k(self, svc):
+        """不同top_k → 不同cache key"""
         assert svc._cache_key("q", ["k"], 5) != svc._cache_key("q", ["k"], 10)
 
 
 class TestCacheOps:
 
+    """缓存操作 — Redis不可用时优雅降级"""
     async def test_cache_get_returns_none_on_redis_unavailable(self, svc):
         """Redis 不可用时返回 None（不抛异常）"""
         result = await svc._cache_get("some-key")
@@ -135,6 +146,7 @@ class TestCacheOps:
 
 class TestSearchWithCache:
 
+    """缓存命中 — 跳过向量检索"""
     async def test_cache_hit_skips_search(self, svc):
         """缓存命中时跳转向量检索"""
         svc.vector_store.search.return_value = [{"id": "c1", "chunk_text": "t", "score": 0.9, "kb_id": "k", "doc_id": "d"}]
@@ -155,6 +167,7 @@ class TestSearchWithCache:
 
 class TestEdgeCases:
 
+    """边界条件 — 极短查询/空参数/全低于阈值"""
     async def test_very_short_query(self, svc):
         """极短查询（单字）"""
         svc.vector_store.search.return_value = []

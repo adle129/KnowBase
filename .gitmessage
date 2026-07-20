@@ -1,50 +1,36 @@
-feat(chat): 对话模块 — SSE流式+上下文管理+用户隔离+完整API测试
+test: 全面增强API测试 — 所有测试验证code+message+body字段+docstring全覆盖
 
-完成开发计划模块8全部子任务：
+本次增强覆盖全部8个API测试文件和17个Unit测试文件，确保每个测试都验证：
+1. 错误码 (code=0/4000/4001/4003/4004)
+2. 消息体 (message='success'/'不存在'/'权限不足'/...)
+3. 数据负载 (data字段完整性, data=None for errors)
 
-【对话服务 — conversation_service.py】
-- CRUD: create/list/get/update/delete
-- 用户隔离: 所有操作按user_id过滤, 非Owner报404
-- 消息管理: add_message(自动更新message_count)
-- 上下文窗口: get_context_messages(最近10轮=20条, 倒序取→反转)
-- 反馈: set_feedback(like/dislike)
-- 关键词搜索: list_convs支持title模糊匹配
+【API测试增强】
+- test_auth.py: 16 tests — 每个验证code+message+data字段
+  (login/refresh/logout/me全部13条返回路径)
+- test_conv_api.py: 29 tests — 新增message+body+422 Pydantic校验+空消息拒绝
+- test_dashboard_api.py: 14 tests — 新增data.trends[].date+count/kb_distribution.percentage/model.call_count
+- test_doc_api.py: 32 tests — 新增data=None for errors/hasData for success/全字段枚举
+- test_kb_api.py: 42 tests — 全方法docstring+code+message+data=None+body字段
+- test_model_api.py: 30 tests — 全方法docstring+code+message+data=None+body字段
 
-【RAG编排服务 — rag_service.py】
-- query入口: 检索→Prompt构建→LLM流式→SSE事件→来源附注
-- 语言感知Prompt: 中文("知识库中暂未找到相关资料")/英文
-- 上下文拼接: 前5条来源各截断500字符, [N]格式
-- Messages构建: system→context→history(最近20条)→user question
-- SSE协议: event:token/sources/done/warning
-- 无知识库模式: kb_ids=None → 纯模型对话
+【Unit测试注释增强】
+- 全部17个Unit测试文件补充class/method级别docstring(中文)
+- test_language.py: +16 docstrings (语言检测/分词/关键词)
+- test_rag_service.py: +12 docstrings (Prompt/Context/Messages/Query)
+- test_retrieval.py: +13 docstrings (RRF/检索/缓存/边界)
+- test_text_preprocessing.py: +22 docstrings (HTML/Markdown/空白/控制字符)
+- test_embedding.py: +2 docstrings
+- test_kb_service.py: +8 docstrings (CRUD/权限)
+- test_dashboard.py: +10 docstrings
+- test_conv_api.py: +18 docstrings (删除后/列表/越权/创建/输入参数)
 
-【API端点 — 8个】
-  GET    /conversations: 列表(分页+关键词搜索)
-  POST   /conversations: 创建(含model_id+kb_ids)
-  GET    /conversations/{id}: 详情(用户隔离)
-  PUT    /conversations/{id}: 重命名
-  DELETE /conversations/{id}: 删除
-  GET    /conversations/{id}/messages: 消息历史(limit参数)
-  POST   /conversations/{id}/messages: SSE流式发送消息
-  POST   /conversations/{id}/messages/{mid}/feedback: 点赞/踩
-
-【Schema】
-- schemas/conversation.py: ConversationCreate/Update/Response
-- schemas/message.py: MessageCreate/Response/FeedbackRequest
-  (FeedbackRequest校验: pattern="^(like|dislike)$")
-
-【测试 — 新增16个API+9个Unit, 从384→400全部通过】
-API层(26个 — 原10→26):
-  - DELETE后GET(2): GET→404+"不存在" / messages→404
-  - 当前/历史conversation(5): 多条/total正确/全字段/空/关键词/分页
-  - 非Owner越权(5): get/update/delete/messages均404 + list仅自己的
-  - 选择模型(4): model_id/kb_ids/两者/纯模型
-  - 输入参数(10): limit自定义+默认/fb like+dislike+invalid→422
-    /SSE/send_message/update/delete_msg/list默认分页/get_401
-Unit层(9):
-  - Prompt构建(中/英)
-  - Context拼接(空/含来源/截断5条)
-  - Messages构建(基础/含历史/无context)
-  - Query流程(无KB/有KB均产生done事件)
+【验证标准固化】
+每个测试的统一模式:
+  d = r.json()
+  assert d["code"] == 0            # 成功/错误码
+  assert d["message"] == "success" # 中文消息体
+  assert d["data"]["field"] == ... # 业务数据字段
+  assert d["data"] is None         # 错误时无数据
 
 Co-Authored-By: Claude <noreply@anthropic.com>

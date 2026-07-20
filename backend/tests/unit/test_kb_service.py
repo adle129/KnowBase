@@ -33,12 +33,15 @@ def sample_kb():
 
 @pytest.mark.asyncio
 class TestKB:
+    """知识库 CRUD -- 创建/查询/列表"""
     async def test_create(self, svc, db):
+        """创建知识库: 验证返回的 KB 对象 name 字段正确"""
         req = KnowledgeBaseCreate(name="Test", description="desc", visibility="private")
         kb = await svc.create(db, req, "user-1")
         assert kb.name == "Test"
 
     async def test_get_not_found(self, svc, db):
+        """查询不存在的 KB --> 抛出 NotFoundError"""
         mock_r = MagicMock()
         mock_r.scalar_one_or_none.return_value = None
         db.execute.return_value = mock_r
@@ -47,6 +50,7 @@ class TestKB:
 
     async def test_list_empty(self, svc, db):
         # count mock
+        """无对话时返回空: total=0"""
         c = MagicMock()
         c.scalar.return_value = 0
         db.execute.return_value = c
@@ -56,7 +60,9 @@ class TestKB:
 
 @pytest.mark.asyncio
 class TestPermissions:
+    """权限管理 -- 授予/撤销/并集计算"""
     async def test_grant_query(self, svc, db, sample_kb):
+        '''授予查询权限: 验证 target_type="user"'''
         mock_r = MagicMock()
         mock_r.scalar_one_or_none.return_value = sample_kb
         db.execute.return_value = mock_r
@@ -64,6 +70,7 @@ class TestPermissions:
         assert p.target_type == "user"
 
     async def test_grant_manage(self, svc, db, sample_kb):
+        '''授予管理权限: 验证 target_type="group"'''
         mock_r = MagicMock()
         mock_r.scalar_one_or_none.return_value = sample_kb
         db.execute.return_value = mock_r
@@ -92,5 +99,6 @@ class TestPermissions:
         assert len(ids) == 3
 
     async def test_can_manage_super_admin(self, svc, db):
+        """super_admin 永远可以管理任意 KB"""
         result = await svc.can_manage_kb(db, "kb-1", "admin-1", "super_admin")
         assert result is True
