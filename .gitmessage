@@ -1,31 +1,51 @@
-test(auth): 认证模块测试增强 — 从7个扩展到16个, 覆盖全部13条返回路径+message+字段
+feat(rag): RAG向量化与检索模块 — 语言检测+分块+Embedding+混合检索+RRF+缓存
 
-原test_auth.py仅7个测试, 仅验证code=0, 缺失message验证、多个错误分支、
-Pydantic校验、完整响应字段。本次重构并新增9个测试:
+完成开发计划模块7全部子任务：
 
-【POST /auth/login — 6个测试(原2→6)】
-  - 成功: 验证 message="success" + access_token/refresh_token/token_type全部字段
-  - 密码错: 验证 message="用户名或密码错误" (防用户枚举)
-  - 用户不存在: 验证 同上message (安全考虑不区分)
-  - 账号禁用: 验证 同上message
-  - 空username: Pydantic 422
-  - 缺password: Pydantic 422
+【语言检测与分词 — language_service.py】
+- 文档语言检测: 段落采样投票(50段) → zh/en/mixed
+- 查询语言检测: 字符集启发式(<1ms)
+- 中文分词: jieba精确模式(未安装时字符级fallback)
+- 英文分词: 空格+stopwords过滤+词干提取
+- 关键词提取: 词频统计top_n
 
-【POST /auth/refresh — 4个测试(原2→4)】
-  - 成功: 验证 message="success" + 双token + token_type="bearer"
-  - token无效: 验证 message="Token 无效或已过期"
-  - Access Token当Refresh: 验证 message含"类型"(拒绝非refresh类型的token)
-  - token过期: 验证 4001
+【文本分块器 — text_splitter.py】
+- 中文分块: 按。！？；切句, chunk_size=800, overlap=100
+- 英文分块: 按.!?+空格切句, chunk_size=500, overlap=50
+- 混合文档: 段落级分别处理(先统一换行符)
+- 超长句强制切分fallback
+- 修复bug: 中文分句正则多余字符 + 英文行尾句号无法匹配
+- 段落分隔符兼容: \n\n / \r\n\r\n / \r\r / 混合
 
-【POST /auth/logout — 2个测试(原1→2)】
-  - 成功: 验证 message="登出成功"
-  - 未认证: 验证 code=4001 + message含"登录"
+【分块编排 — chunking_service.py】
+- 语言检测→分块→返回 [{chunk_index, chunk_text, char_count, language}]
 
-【GET /auth/me — 4个测试(原2→4)】
-  - 成功: 验证 全6字段(id/username/email/display_name/role/is_active)
-          + message="success"
-  - 无email/display_name: 验证 返回null (非空字符串)
-  - 未认证: 验证 message含"登录"
-  - 用户已删除: 验证 message="用户不存在或已被删除"
+【向量化服务 — embedding_service.py】
+- 本地BGE-M3(sentence-transformers) + API模式(Adapter)
+- 批量向量化(batch_size可配, 默认32)
+- 模型加载失败→ImportError/RuntimeError包装
+
+【向量库封装 — vector_store.py】
+- Milvus懒连接 + Collection自动创建(HNSW索引, COSINE度量)
+- text_chunks(1024维) + image_chunks(1024维) 双Collection
+- insert_text_chunks/delete_by_doc_id/search(标量过滤)
+- 测试环境无Milvus时静默降级
+
+【混合检索 — retrieval_service.py】
+- 向量检索 + BM25关键词检索 → RRF融合(k=60)
+- 可选Reranker重排序(当前stub)
+- Redis缓存(TTL 1h) + 文档更新时SCAN模式失效
+- 相似度阈值过滤 + top_k限制
+
+【测试 — 新增58个, 共364个全部通过】
+- test_language.py(12): 中/英/混合语言检测 + 分词 + stopwords + 关键词
+- test_text_splitter.py(26): 中/英/混合分块 + 段落分隔符(\n\n/\r\n\r\n/\r\r)
+  + 行尾空格(带/不带) + 目录路径含空格/Windows路径
+  + 超长句强制切分 + 自定义chunk_size + 空/单字边界
+- test_text_preprocessing.py(17): HTML/Markdown清洗 + 空白规范化
+  + 控制字符 + Emoji/SQL注入/特殊符号 + 全空白/空字符串/超长文本
+- test_embedding.py(7): 向量化 + 批量分批 + API模式 + 模型容错
+- test_retrieval.py(25): RRF融合(5) + 检索路径(4) + 缓存(7) + 边界(5)
+  + 权重/阈值/去重/拓扑限制
 
 Co-Authored-By: Claude <noreply@anthropic.com>
