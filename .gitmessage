@@ -1,51 +1,50 @@
-feat(rag): RAG向量化与检索模块 — 语言检测+分块+Embedding+混合检索+RRF+缓存
+feat(chat): 对话模块 — SSE流式+上下文管理+用户隔离+完整API测试
 
-完成开发计划模块7全部子任务：
+完成开发计划模块8全部子任务：
 
-【语言检测与分词 — language_service.py】
-- 文档语言检测: 段落采样投票(50段) → zh/en/mixed
-- 查询语言检测: 字符集启发式(<1ms)
-- 中文分词: jieba精确模式(未安装时字符级fallback)
-- 英文分词: 空格+stopwords过滤+词干提取
-- 关键词提取: 词频统计top_n
+【对话服务 — conversation_service.py】
+- CRUD: create/list/get/update/delete
+- 用户隔离: 所有操作按user_id过滤, 非Owner报404
+- 消息管理: add_message(自动更新message_count)
+- 上下文窗口: get_context_messages(最近10轮=20条, 倒序取→反转)
+- 反馈: set_feedback(like/dislike)
+- 关键词搜索: list_convs支持title模糊匹配
 
-【文本分块器 — text_splitter.py】
-- 中文分块: 按。！？；切句, chunk_size=800, overlap=100
-- 英文分块: 按.!?+空格切句, chunk_size=500, overlap=50
-- 混合文档: 段落级分别处理(先统一换行符)
-- 超长句强制切分fallback
-- 修复bug: 中文分句正则多余字符 + 英文行尾句号无法匹配
-- 段落分隔符兼容: \n\n / \r\n\r\n / \r\r / 混合
+【RAG编排服务 — rag_service.py】
+- query入口: 检索→Prompt构建→LLM流式→SSE事件→来源附注
+- 语言感知Prompt: 中文("知识库中暂未找到相关资料")/英文
+- 上下文拼接: 前5条来源各截断500字符, [N]格式
+- Messages构建: system→context→history(最近20条)→user question
+- SSE协议: event:token/sources/done/warning
+- 无知识库模式: kb_ids=None → 纯模型对话
 
-【分块编排 — chunking_service.py】
-- 语言检测→分块→返回 [{chunk_index, chunk_text, char_count, language}]
+【API端点 — 8个】
+  GET    /conversations: 列表(分页+关键词搜索)
+  POST   /conversations: 创建(含model_id+kb_ids)
+  GET    /conversations/{id}: 详情(用户隔离)
+  PUT    /conversations/{id}: 重命名
+  DELETE /conversations/{id}: 删除
+  GET    /conversations/{id}/messages: 消息历史(limit参数)
+  POST   /conversations/{id}/messages: SSE流式发送消息
+  POST   /conversations/{id}/messages/{mid}/feedback: 点赞/踩
 
-【向量化服务 — embedding_service.py】
-- 本地BGE-M3(sentence-transformers) + API模式(Adapter)
-- 批量向量化(batch_size可配, 默认32)
-- 模型加载失败→ImportError/RuntimeError包装
+【Schema】
+- schemas/conversation.py: ConversationCreate/Update/Response
+- schemas/message.py: MessageCreate/Response/FeedbackRequest
+  (FeedbackRequest校验: pattern="^(like|dislike)$")
 
-【向量库封装 — vector_store.py】
-- Milvus懒连接 + Collection自动创建(HNSW索引, COSINE度量)
-- text_chunks(1024维) + image_chunks(1024维) 双Collection
-- insert_text_chunks/delete_by_doc_id/search(标量过滤)
-- 测试环境无Milvus时静默降级
-
-【混合检索 — retrieval_service.py】
-- 向量检索 + BM25关键词检索 → RRF融合(k=60)
-- 可选Reranker重排序(当前stub)
-- Redis缓存(TTL 1h) + 文档更新时SCAN模式失效
-- 相似度阈值过滤 + top_k限制
-
-【测试 — 新增58个, 共364个全部通过】
-- test_language.py(12): 中/英/混合语言检测 + 分词 + stopwords + 关键词
-- test_text_splitter.py(26): 中/英/混合分块 + 段落分隔符(\n\n/\r\n\r\n/\r\r)
-  + 行尾空格(带/不带) + 目录路径含空格/Windows路径
-  + 超长句强制切分 + 自定义chunk_size + 空/单字边界
-- test_text_preprocessing.py(17): HTML/Markdown清洗 + 空白规范化
-  + 控制字符 + Emoji/SQL注入/特殊符号 + 全空白/空字符串/超长文本
-- test_embedding.py(7): 向量化 + 批量分批 + API模式 + 模型容错
-- test_retrieval.py(25): RRF融合(5) + 检索路径(4) + 缓存(7) + 边界(5)
-  + 权重/阈值/去重/拓扑限制
+【测试 — 新增16个API+9个Unit, 从384→400全部通过】
+API层(26个 — 原10→26):
+  - DELETE后GET(2): GET→404+"不存在" / messages→404
+  - 当前/历史conversation(5): 多条/total正确/全字段/空/关键词/分页
+  - 非Owner越权(5): get/update/delete/messages均404 + list仅自己的
+  - 选择模型(4): model_id/kb_ids/两者/纯模型
+  - 输入参数(10): limit自定义+默认/fb like+dislike+invalid→422
+    /SSE/send_message/update/delete_msg/list默认分页/get_401
+Unit层(9):
+  - Prompt构建(中/英)
+  - Context拼接(空/含来源/截断5条)
+  - Messages构建(基础/含历史/无context)
+  - Query流程(无KB/有KB均产生done事件)
 
 Co-Authored-By: Claude <noreply@anthropic.com>

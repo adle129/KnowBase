@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.conversations import router as conv_router
 from app.api.v1.documents import router as docs_router
 from app.api.v1.groups import router as groups_router
 from app.api.v1.health import router as health_router
@@ -19,3 +20,4 @@ api_router.include_router(models_router, tags=["models"])
 api_router.include_router(kb_router, tags=["knowledge-bases"])
 api_router.include_router(groups_router, tags=["groups"])
 api_router.include_router(docs_router, tags=["documents"])
+api_router.include_router(conv_router, tags=["conversations"])
