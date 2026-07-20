@@ -1,33 +1,41 @@
-feat(health): 健康检查与运维监控模块 — 三级Health+Readiness+Metrics+Alerts
+feat(frontend): 前端界面 — React SPA + 全面注释 + 28个组件/Store/API测试
 
-完成开发计划模块10:
+完成开发计划模块11:
 
-【健康检查服务 — health_service.py】
-- Liveness: 进程存活(返回status/uptime)
-- Readiness: 5项依赖检查
-  - database: SELECT 1 + 延迟
-  - redis: PING
-  - milvus: 连接验证
-  - minio: bucket存在性
-  - disk_space: statvfs + warning/critical flag(阈值from config)
-  任一项down → status='degraded'
-- Metrics: system(cpu/memory via psutil)/storage/application/models/connections
-- Alerts: 占位列表(后续从DB读取)
+【项目配置】
+- package.json: React 18 + Ant Design 5 + Zustand + Axios + react-router-dom + react-markdown
+- vite.config.ts: Vite + React + API proxy
+- tsconfig.json: 严格模式 + @/* 路径别名
 
-【API端点 — 4个】
-  GET /health: Liveness(公开)
-  GET /health/readiness: 全部依赖检查(公开)
-  GET /health/metrics: 5类监控指标(admin)
-  GET /health/alerts: 告警列表(admin,分页)
+【核心框架 — 全部带详细JSDoc注释】
+- App.tsx: 路由配置(/login, /chat, /admin/*6子页) + Protected守卫(角色检查)
+- src/api/client.ts: Axios实例 + 请求拦截器(自动附加Token)
+  + 响应拦截器(401自动刷新) + authApi/convApi封装
+  + streamMessage: SSE流式消费
+- src/stores/authStore.ts: Zustand — login/fetchUser/logout
+  (login存入双Token→获取用户信息→更新store)
+- src/stores/chatStore.ts: Zustand — loadConvs/createConv/selectConv/
+  deleteConv/sendMessage(SSE流式)/appendStream/finishStream
 
-【Security Fix】
-- middleware/auth.py: 修复 JWTAuthMiddleware 的 PUBLIC_PATHS
-  移除过宽的 startswith('/api/v1/health') 匹配
-  metrics和alerts端点现在正确要求认证
+【页面组件 — 全部含注释】
+- LoginPage: 表单校验+loading状态
+- ChatPage: 三栏布局(历史列表/消息区/输入框)+SSE流式显示+新建对话Modal
+- AdminLayout: 侧边栏导航+嵌套路由Outlet
+- Dashboard: 4张统计卡片(用户/KB/文档/提问)
+- UserManagement: Table+Create Modal+删除
+- ModelManagement: Table+添加Modal+设默认+删除+健康Tag
+- KnowledgeBaseManagement: Table+Create Modal+删除
+- DocumentManagement: Table+上传+重新处理+KB选择器
+- AuditLogs: Table+操作类型筛选
 
-【测试 — 新增13个, 共425个全部通过】
-- test_health_service.py(6): Liveness字段/uptime递增/Disk检查/Readiness所有依赖/Metrics结构
-- test_health_api.py(7): Liveness(公开200)/Readiness(公开200)
-  /Metrics(401/403/200含5类指标)/Alerts(401/200含items+total)
+【前端测试 — 28 tests, all passed】
+- stores.test.ts(6): AuthStore 初始状态/login成功存token/login失败/
+  logout清空/fetchUser成功/fetchUser失败
+- chatStore.test.ts(4): 初始空状态/appendStream/finishStream/sendMessage
+- api.test.ts(3): authApi login方法/convApi 6个CRUD方法
+- admin.test.tsx(5): Dashboard(卡片+fetch)/UserManagement(表格+按钮)/
+  ModelManagement(列头)/KB管理(创建按钮)/AuditLogs(搜索框)
+- components.test.tsx(10): LoginPage(4: 渲染/空提交/凭证调用/失败处理)
+  + ChatPage(6: 侧栏/对话列表/用户气泡/AI气泡/思考中/流式文本)
 
 Co-Authored-By: Claude <noreply@anthropic.com>
