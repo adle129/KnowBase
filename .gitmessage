@@ -1,32 +1,49 @@
-test(kb): 知识库管理模块测试增强 — 36个API测试覆盖8个权限+生命周期维度
+test(models): 模型管理模块测试增强 — 27个API测试覆盖权限+重复+生命周期+边界
 
-原test_kb_api.py仅有6个测试，全部用super_admin token验证code=0，
-缺失权限/错误/生命周期覆盖。本次补充30个新测试，完整覆盖：
+原test_model_api.py仅有9个测试，仅验证code=0, 无权限/重复/删除后生命周期覆盖。
+本次新增18个测试，test_model_api.py从9个扩展到27个:
 
-【1. 权限矩阵 — 14个测试】
-  - 无Token→401: list/get/create/update/delete/grant_query/revoke_query/selectable(8)
-  - 普通用户→403: create/update/delete/grant_query/grant_manage(5)
-  - 普通用户→放行: list/get(2)
-  - kb_admin→通过: create(1)
+【1. 权限矩阵 — 11个测试】
+  - 无Token→401: list/get/create/delete/test-connection/set-default(6)
+  - 普通用户→403: list/create/delete(3)
+  - admin→通过: list(1)
 
-【2. 权限生命周期 — 6个测试】
-  - 授予后可访问 / 撤销后不可访问 / 授予-撤销循环
-  - 组权限传播 / 公开KB无需显式授权 / 多来源融合
+【2. 重复创建 — 3个测试】
+  - 两个同名模型创建(当前不拒绝, 验证行为可预测)
+  - 相同model_name不同provider(允许)
+  - 同类别设两个默认(service自动取消旧默认)
 
-【3. 新建KB — 3个测试】
-  - 私有KB无权限用户不可见 / 公开KB所有人可见 / 创建者可管理
+【3. 删除后生命周期 — 5个测试】
+  - 删除成功message含"已删除"
+  - get after delete→404+"不存在"
+  - set_default after delete→404
+  - test_connection after delete→404
+  - 删两次→第二次404
 
-【4. 删除KB — 4个测试】
-  - 删除后→404+消息验证 / selectable为空 / 删除成功 / 不存在404
-
-【5. KB数量上限 — 1个测试】
+【4. 模型数量限制 — 1个测试】
   - 超限→4000+"上限"
 
-【6. 文档数变更 — 3个测试】
-  - 新建doc_count=0 / 上传后增加 / 删除后减少
+【5. 本地模型行为 — 2个测试】
+  - 本地文件被删除但DB记录仍在→get返回200(配置与文件解耦)
+  - 本地模型不可达→test_connection返回success=false
 
-【7. CRUD细节 — 8个测试】
-  - 创建全字段 / 更新 / 关键词搜索 / 权限列表 /
-    撤销查询/管理 / 授予查询/管理
+【6. 默认模型唯一性 — 2个测试】
+  - 设新默认→旧默认自动取消
+  - 每类别仅一个is_default
+
+【7. 全分类覆盖 — 5个测试】
+  - LLM/Embedding/Reranker/Multimodal 各category列表筛选参数验证
+  - 四种类别各创建一个→全部成功
+
+【8. 更新模型 — 4个测试】
+  - 改名/改API Key/禁用/不存在→404
+
+【9. 全字段验证 — 3个测试】
+  - health_status+fail_count正确传递
+  - list返回所有必要字段
+  - stats为空数组
+
+conftest.py: 修复RateLimitMiddleware在264个test中触发120/min限流的问题
+  — 通过monkey-patch dispatch为pass-through绕过
 
 Co-Authored-By: Claude <noreply@anthropic.com>

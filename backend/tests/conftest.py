@@ -30,8 +30,20 @@ def override_db_dependency():
         yield mock_session
 
     app.dependency_overrides[get_db_session] = _fake_get_db
+
+    # 测试运行中禁用速率限制（264个test触发120/min限流）
+    from app.middleware.rate_limit import RateLimitMiddleware
+    _original_dispatch = RateLimitMiddleware.dispatch
+
+    async def _noop_dispatch(self, request, call_next):
+        return await call_next(request)
+
+    RateLimitMiddleware.dispatch = _noop_dispatch
+
     yield mock_session
+
     app.dependency_overrides.clear()
+    RateLimitMiddleware.dispatch = _original_dispatch
 
 
 @pytest.fixture
