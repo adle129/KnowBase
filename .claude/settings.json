@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python -m pytest tests/api/test_kb_api.py::TestCrudDetail::test_list_with_keyword -v --tb=short)"
+      "Bash(python -m pytest tests/api/test_kb_api.py::TestCrudDetail::test_list_with_keyword -v --tb=short)",
+      "Bash(python -m pytest tests/api/test_health_api.py -v --tb=short)",
+      "Bash(python -m pytest tests/api/test_health_api.py tests/api/test_health.py -v --tb=short)"
     ]
   }
 }

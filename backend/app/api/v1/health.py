@@ -1,38 +1,45 @@
 """
-健康检查 API。
-
-提供 Liveness 存活探测端点，供容器编排和负载均衡器使用。
-Readiness 和 Metrics 端点在模块⑩（健康检查与运维监控）中完整实现。
+健康检查 API — Liveness / Readiness / Metrics / Alerts。
 """
 
-import time
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from fastapi import APIRouter
-
-from app.config import settings
+from app.dependencies import get_current_admin, get_db_session
+from app.schemas.common import APIResponse, PaginatedData
+from app.schemas.health import AlertItem, MetricsResponse, ReadinessResponse
+from app.services.health_service import health_service
 
 router = APIRouter(tags=["health"])
-
-# 记录进程启动时间
-_START_TIME = time.time()
 
 
 @router.get("/health")
 async def health_liveness():
-    """Liveness 存活检查。
+    """Liveness 存活检查 — 仅确认进程存活，不检查外部依赖。"""
+    return health_service.liveness()
 
-    仅确认进程存活，不检查任何外部依赖。响应时间 < 10ms。
 
-    用途: Kubernetes livenessProbe / Docker healthcheck / 负载均衡器心跳。
+@router.get("/health/readiness", response_model=ReadinessResponse)
+async def health_readiness():
+    """Readiness 就绪检查 — 检查 Postgres/Redis/Milvus/MinIO/Disk。"""
+    return await health_service.readiness()
 
-    Returns:
-        应用状态和运行时间
-    """
-    uptime_seconds = time.time() - _START_TIME
-    return {
-        "status": "ok",
-        "app": settings.APP_NAME,
-        "version": settings.APP_VERSION,
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "uptime_seconds": round(uptime_seconds, 1),
-    }
+
+@router.get("/health/metrics", response_model=MetricsResponse)
+async def health_metrics(
+    db: AsyncSession = Depends(get_db_session),
+    admin: dict = Depends(get_current_admin),
+):
+    """Metrics 监控指标 — 需管理员认证。"""
+    return await health_service.metrics()
+
+
+@router.get("/health/alerts", response_model=APIResponse[PaginatedData[AlertItem]])
+async def list_alerts(
+    page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db_session),
+    admin: dict = Depends(get_current_admin),
+):
+    """告警列表 — 需管理员认证。"""
+    items, total = await health_service.list_alerts(page, page_size)
+    return APIResponse.ok(PaginatedData(items=items, total=total, page=page, page_size=page_size))

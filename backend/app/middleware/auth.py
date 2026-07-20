@@ -25,6 +25,7 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
     # 不需要认证的公开路径
     PUBLIC_PATHS = {
         "/api/v1/health",
+        "/api/v1/health/readiness",
         "/api/v1/auth/login",
         "/api/v1/auth/refresh",
         "/api/v1/openapi.json",
@@ -37,9 +38,7 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
         request.state.current_user = None
 
         # 公开路径跳过认证
-        if request.url.path in self.PUBLIC_PATHS or request.url.path.startswith(
-            "/api/v1/health"
-        ):
+        if request.url.path in self.PUBLIC_PATHS:
             return await call_next(request)
 
         # 解析 Authorization Header
