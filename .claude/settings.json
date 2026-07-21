@@ -6,7 +6,23 @@
       "Bash(python -m pytest tests/api/test_health_api.py tests/api/test_health.py -v --tb=short)",
       "Bash(npm install *)",
       "Bash(npx tsc *)",
-      "Bash(npx vitest *)"
+      "Bash(npx vitest *)",
+      "Bash(cd e:/KnowBase/backend && python -m pytest tests/ --tb=line -q 2>&1 | tail -2 && cd ../frontend && npx tsc --noEmit 2>&1 && echo \"TypeScript OK\")",
+      "Read(//e//**)",
+      "Bash(sed -i 's/interval: 10s; timeout: 5s; retries: 3; start_period: 10s/interval: 10s\\\\n      timeout: 5s\\\\n      retries: 3\\\\n      start_period: 10s/g' docker-compose.yml docker-compose.dev.yml)",
+      "Bash(sed -i 's/interval: 10s; timeout: 5s; retries: 3/interval: 10s\\\\n      timeout: 5s\\\\n      retries: 3/g' docker-compose.yml)",
+      "Bash(sed -i 's/interval: 15s; timeout: 10s; retries: 3/interval: 15s\\\\n      timeout: 10s\\\\n      retries: 3/g' docker-compose.yml docker-compose.dev.yml)",
+      "Bash(sed -i 's/interval: 15s; timeout: 10s; retries: 3; start_period: 30s/interval: 15s\\\\n      timeout: 10s\\\\n      retries: 3\\\\n      start_period: 30s/g' docker-compose.yml docker-compose.dev.yml)",
+      "Bash(sed -i 's/interval: 30s; timeout: 10s; retries: 2; start_period: 20s/interval: 30s\\\\n      timeout: 10s\\\\n      retries: 2\\\\n      start_period: 20s/g' docker-compose.yml)",
+      "Bash(python -c ' *)",
+      "Bash(docker compose *)",
+      "Bash(docker exec *)",
+      "Bash(curl -s http://localhost:8000/api/v1/health)",
+      "Bash(python -m json.tool)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\" http://localhost:8000/docs)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\" http://localhost:3000)",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"username\":\"admin\",\"password\":\"admin\"}')",
+      "Bash(python -m alembic revision --autogenerate -m \"initial_schema\")"
     ]
   }
 }

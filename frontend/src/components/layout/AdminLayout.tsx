@@ -1,5 +1,5 @@
-import { Layout, Menu } from 'antd'
-import { DashboardOutlined, UserOutlined, BookOutlined, FileOutlined, RobotOutlined, AuditOutlined } from '@ant-design/icons'
+import { Layout, Menu, Button } from 'antd'
+import { DashboardOutlined, UserOutlined, BookOutlined, FileOutlined, RobotOutlined, AuditOutlined, MessageOutlined } from '@ant-design/icons'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../stores/authStore'
 
@@ -21,7 +21,8 @@ export default function AdminLayout() {
         <Menu theme="dark" selectedKeys={[loc.pathname]} items={items} onClick={({ key }) => nav(key)} />
       </Layout.Sider>
       <Layout>
-        <Layout.Header style={{ background:'#fff', padding:'0 24px', display:'flex', justifyContent:'flex-end', alignItems:'center' }}>
+        <Layout.Header style={{ background:'#fff', padding:'0 24px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <Button type="link" icon={<MessageOutlined />} onClick={() => nav('/chat')}>返回对话</Button>
           <span>{user?.username} ({user?.role})</span>
         </Layout.Header>
         <Layout.Content style={{ padding:24 }}><Outlet /></Layout.Content>

@@ -1,0 +1,92 @@
+# ============================================================
+# KnowBase — 开发环境 Docker Compose 覆盖
+#
+# 启动: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# 与 base 的区别:
+#   - 暴露所有服务端口（方便本地调试）
+#   - Backend 源码 bind mount + hot reload
+#   - Frontend 独立 Vite dev server (port 3000)
+#   - debugpy 远程调试端口 (5678)
+#   - Nginx 代理到 Vite dev server
+#   - 宽松的资源限制
+# ============================================================
+
+services:
+  backend:
+    env_file:
+      - .env
+      - .env.dev
+    ports:
+      - "8000:8000"     # FastAPI
+      - "5678:5678"     # debugpy 远程调试
+    volumes:
+      - ./backend:/app  # bind mount 源码, hot reload
+      - ./data/logs:/data/logs
+      - ./data/models:/data/models
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PASSWORD=knowbase
+      - REDIS_HOST=redis
+      - MILVUS_HOST=milvus
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - DEBUG=true
+      - LOG_LEVEL=DEBUG
+      - RELOAD=true
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    deploy:
+      resources:
+        limits:   { memory: 2G }
+        reservations: { memory: 512M }
+
+  celery-worker:
+    env_file:
+      - .env
+      - .env.dev
+    volumes:
+      - ./backend:/app
+      - ./data/logs:/data/logs
+      - ./data/models:/data/models
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - MILVUS_HOST=milvus
+      - DEBUG=true
+
+  celery-beat:
+    env_file:
+      - .env
+      - .env.dev
+    volumes:
+      - ./backend:/app
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+
+  nginx:
+    ports:
+      - "80:80"
+    volumes:
+      # 开发环境: Nginx 代理到 Vite dev server (port 3000) 和 backend (port 8000)
+      - ./docker/nginx/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # 前端开发服务器 — Vite hot reload
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      - VITE_BACKEND_URL=http://backend:8000
+    networks: [knowbase-net]
+
+  # 开发环境暴露数据库端口（方便本地工具直连）
+  postgres: { ports: ["5432:5432"] }
+  redis:    { ports: ["6379:6379"] }
+  minio:    { ports: ["9000:9000", "9001:9001"] }
+  milvus:   { ports: ["19530:19530", "9091:9091"] }

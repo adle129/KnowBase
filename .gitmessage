@@ -1,41 +1,40 @@
-feat(frontend): 前端界面 — React SPA + 全面注释 + 28个组件/Store/API测试
+feat(docker): Docker Compose 整合 + README + 前端导航修复
 
-完成开发计划模块11:
+【Docker Compose — 一键启动】
+- docker-compose.yml: 基础编排 — 8个服务(postgres/redis/minio/milvus/
+  backend/celery-worker/celery-beat/nginx) + healthcheck + 网络
+- docker-compose.dev.yml: 开发环境覆盖 — 端口暴露 + 源码挂载热重载
+  + Vite dev server + Docker内部hostname覆盖 + 密码显式注入
+- docker/nginx/nginx.dev.conf: 开发Nginx — 代理/api→backend:8000, /→frontend:3000
+  + SSE长连接支持(proxy_buffering off, timeout 600s)
+- docker/nginx/nginx.prod.conf: 生产Nginx — serve静态文件 + /api代理 + health过滤
+- frontend/Dockerfile: 前端多阶段构建 — node build → nginx serve
+- Makefile: 一键操作(dev/prod/test/migrate/health/backup/clean/help)
 
-【项目配置】
-- package.json: React 18 + Ant Design 5 + Zustand + Axios + react-router-dom + react-markdown
-- vite.config.ts: Vite + React + API proxy
-- tsconfig.json: 严格模式 + @/* 路径别名
+【Dockerfile & Entrypoint 修复】
+- Dockerfile: 简化为单阶段构建，复制完整源码后pip install，避免uvicorn缺失
+- entrypoint.sh: 改用Python socket检测Postgres/Redis就绪，无需外部工具
+  (pg_isready/redis-cli在slim镜像中不可用)
 
-【核心框架 — 全部带详细JSDoc注释】
-- App.tsx: 路由配置(/login, /chat, /admin/*6子页) + Protected守卫(角色检查)
-- src/api/client.ts: Axios实例 + 请求拦截器(自动附加Token)
-  + 响应拦截器(401自动刷新) + authApi/convApi封装
-  + streamMessage: SSE流式消费
-- src/stores/authStore.ts: Zustand — login/fetchUser/logout
-  (login存入双Token→获取用户信息→更新store)
-- src/stores/chatStore.ts: Zustand — loadConvs/createConv/selectConv/
-  deleteConv/sendMessage(SSE流式)/appendStream/finishStream
+【前端修复】
+- ChatPage: 新增顶栏 — KnowBase标题 + "管理后台"按钮(admin可见)
+  + 用户名 + 退出按钮
+- AdminLayout: 新增"返回对话"按钮
+- vite.config.ts: Vite proxy target支持环境变量VITE_BACKEND_URL
+  (本地http://localhost:8000, Docker http://backend:8000)
 
-【页面组件 — 全部含注释】
-- LoginPage: 表单校验+loading状态
-- ChatPage: 三栏布局(历史列表/消息区/输入框)+SSE流式显示+新建对话Modal
-- AdminLayout: 侧边栏导航+嵌套路由Outlet
-- Dashboard: 4张统计卡片(用户/KB/文档/提问)
-- UserManagement: Table+Create Modal+删除
-- ModelManagement: Table+添加Modal+设默认+删除+健康Tag
-- KnowledgeBaseManagement: Table+Create Modal+删除
-- DocumentManagement: Table+上传+重新处理+KB选择器
-- AuditLogs: Table+操作类型筛选
+【README — 完整项目文档】
+- 快速开始: Windows PowerShell / macOS/Linux 双路径
+- 系统架构图 + 组件说明
+- 环境配置: 变量文件层级 + 关键配置项
+- 开发指南: 本地开发/数据库迁移/代码规范
+- 测试: 425 backend + 28 frontend
+- 调试: 日志/容器/shell/debugpy/API curl/前端
+- 运维: 健康检查/备份/容器管理/Makefile速查
+- API文档: 10模块50+端点总览
+- 项目结构: 完整目录树 + 技术栈
 
-【前端测试 — 28 tests, all passed】
-- stores.test.ts(6): AuthStore 初始状态/login成功存token/login失败/
-  logout清空/fetchUser成功/fetchUser失败
-- chatStore.test.ts(4): 初始空状态/appendStream/finishStream/sendMessage
-- api.test.ts(3): authApi login方法/convApi 6个CRUD方法
-- admin.test.tsx(5): Dashboard(卡片+fetch)/UserManagement(表格+按钮)/
-  ModelManagement(列头)/KB管理(创建按钮)/AuditLogs(搜索框)
-- components.test.tsx(10): LoginPage(4: 渲染/空提交/凭证调用/失败处理)
-  + ChatPage(6: 侧栏/对话列表/用户气泡/AI气泡/思考中/流式文本)
+【数据库迁移】
+- 初始迁移脚本: d952ac9ae4cc_initial_schema.py (15张表)
 
 Co-Authored-By: Claude <noreply@anthropic.com>

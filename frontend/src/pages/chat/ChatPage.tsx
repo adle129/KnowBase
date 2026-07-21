@@ -9,17 +9,21 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Layout, Input, Button, List, Typography, Popconfirm, Modal } from 'antd'
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Layout, Input, Button, List, Typography, Popconfirm, Modal, Space } from 'antd'
+import { PlusOutlined, DeleteOutlined, SettingOutlined, LogoutOutlined } from '@ant-design/icons'
 import { useChatStore } from '../../stores/chatStore'
 import { useAuthStore } from '../../stores/authStore'
+import { useNavigate } from 'react-router-dom'
 
-const { Sider, Content } = Layout
+const { Sider, Content, Header } = Layout
 
 export default function ChatPage() {
   const { convs, currentConv, messages, streaming, streamingText,
           loadConvs, createConv, selectConv, deleteConv, sendMessage } = useChatStore()
   const user = useAuthStore((s) => s.user)
+  const logout = useAuthStore((s) => s.logout)
+  const nav = useNavigate()
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'kb_admin'
   const [input, setInput] = useState('')        // 输入框内容
   const [newConvOpen, setNewConvOpen] = useState(false)  // 新建对话 Modal
   const [newTitle, setNewTitle] = useState('')  // 新建对话标题
@@ -36,6 +40,23 @@ export default function ChatPage() {
 
   return (
     <Layout style={{ height: '100vh' }}>
+      {/* ===== 顶栏: 导航 + 用户信息 ===== */}
+      <Header style={{ background:'#fff', padding:'0 24px', display:'flex', justifyContent:'space-between',
+                       alignItems:'center', borderBottom:'1px solid #f0f0f0', height:48 }}>
+        <Space>
+          <span style={{ fontSize:16, fontWeight:'bold', color:'#1677ff' }}>KnowBase</span>
+          {isAdmin && (
+            <Button type="link" icon={<SettingOutlined />} onClick={() => nav('/admin')}>
+              管理后台
+            </Button>
+          )}
+        </Space>
+        <Space>
+          <span>{user?.username}</span>
+          <Button type="text" icon={<LogoutOutlined />} onClick={logout}>退出</Button>
+        </Space>
+      </Header>
+      <Layout>
       {/* ===== 左栏: 历史对话列表 ===== */}
       <Sider width={260} style={{ background:'#fff', borderRight:'1px solid #f0f0f0', overflow:'auto' }}>
         <div style={{ padding:12 }}>
@@ -89,6 +110,7 @@ export default function ChatPage() {
             disabled={streaming} />
         </div>
       </Content>
+      </Layout>
 
       {/* ===== 新建对话 Modal ===== */}
       <Modal open={newConvOpen} title="新建对话"

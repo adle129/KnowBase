@@ -1,0 +1,126 @@
+# ============================================================
+# KnowBase — 基础 Docker Compose 编排
+#
+# 所有环境共享的服务定义。
+# 使用 docker-compose.dev.yml / .prod.yml 覆盖环境特定配置。
+#
+# 服务列表:
+#   postgres    — 关系数据库
+#   redis       — 缓存 + Celery Broker
+#   milvus       — 向量数据库 (Milvus v2.4)
+#   etcd        — Milvus 元数据存储
+#   minio       — 对象存储 (文件存储)
+#   backend     — FastAPI 应用
+#   celery-worker  — 异步文档处理
+#   celery-beat   — 定时任务 (健康检查/清理)
+#   nginx       — 反向代理 + 静态资源
+# ============================================================
+
+services:
+  # ========== 基础设施 ==========
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-knowbase}
+      POSTGRES_USER: ${POSTGRES_USER:-knowbase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-knowbase}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-knowbase}"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    volumes:
+      - ./data/minio:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+  milvus:
+    image: milvusdb/milvus:v2.4.1
+    command: ["milvus", "run", "standalone"]
+    volumes:
+      - ./data/milvus:/var/lib/milvus
+    environment:
+      ETCD_USE_EMBED: "true"
+      COMMON_STORAGETYPE: "local"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9091/healthz || exit 1"]
+      interval: 20s
+      timeout: 15s
+      retries: 8
+      start_period: 120s
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+  # ========== 应用服务 ==========
+
+  backend: &backend-base
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+      args:
+        ENV: ${ENVIRONMENT:-dev}
+    volumes:
+      - ./data/logs:/data/logs
+      - ./data/models:/data/models    # BGE-M3 等本地模型共享卷
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis:    { condition: service_healthy }
+      minio:    { condition: service_healthy }
+      milvus:   { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+  celery-worker:
+    <<: *backend-base   # 复用 backend 镜像配置
+    command: celery -A app.tasks.celery_app worker -l info -c 4
+    ports: []           # 不暴露端口
+
+  celery-beat:
+    <<: *backend-base
+    command: celery -A app.tasks.celery_app beat -l info
+    ports: []
+
+  nginx:
+    image: nginx:alpine
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+    networks: [knowbase-net]
+
+networks:
+  knowbase-net:
+    driver: bridge
